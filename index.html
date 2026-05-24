@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>eDISC 解析助理</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app">
+        <nav class="navbar">
+            <div class="nav-brand">
+                <div class="brand-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/>
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <circle cx="12" cy="12" r="4" fill="currentColor" opacity="0.3"/>
+                    </svg>
+                </div>
+                <span>eDISC 解析助理</span>
+            </div>
+            <div class="nav-status" id="nav-status"></div>
+        </nav>
+
+        <main class="main">
+            <div id="upload-section" class="section-upload">
+                <div class="hero">
+                    <h1>智能解析 eDISC 行为风格报告</h1>
+                    <p>上传 PDF 报告，即刻获取团队行为风格全景视图</p>
+                </div>
+
+                <div id="drop-zone" class="drop-zone">
+                    <div class="drop-zone-inner">
+                        <div class="drop-icon">
+                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/>
+                                <path d="M12 12v9"/>
+                                <path d="m16 16-4-4-4 4"/>
+                            </svg>
+                        </div>
+                        <p class="drop-text">拖放 PDF 文件到这里</p>
+                        <p class="drop-hint">或 <label for="file-input" class="drop-link">浏览文件</label> 选择上传</p>
+                        <div class="drop-tags">
+                            <span class="tag">支持批量上传</span>
+                            <span class="tag">自动识别姓名</span>
+                            <span class="tag">秒级解析</span>
+                        </div>
+                    </div>
+                    <input type="file" id="file-input" multiple accept=".pdf" hidden>
+                </div>
+
+                <div id="file-list" class="file-list" hidden>
+                    <div class="file-list-header">
+                        <span id="file-count"></span>
+                        <button id="clear-btn" class="btn-text">清除</button>
+                    </div>
+                    <div id="file-items"></div>
+                </div>
+
+                <button id="upload-btn" class="btn-primary" hidden>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+                    </svg>
+                    开始解析
+                </button>
+            </div>
+
+            <div id="progress-section" class="section-progress" hidden>
+                <div class="progress-card">
+                    <div class="progress-spinner"></div>
+                    <h3 id="progress-text">正在解析报告...</h3>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="result-section" class="section-result" hidden>
+                <div class="result-toolbar">
+                    <div class="result-info">
+                        <h2>解析结果</h2>
+                        <span class="result-badge" id="result-count"></span>
+                    </div>
+                    <div class="result-actions">
+                        <button id="download-btn" class="btn-download">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            下载 Excel
+                        </button>
+                        <button id="reset-btn" class="btn-ghost">重新上传</button>
+                    </div>
+                </div>
+
+                <div class="result-grid">
+                    <div class="table-container">
+                        <table id="result-table">
+                            <thead>
+                                <tr>
+                                    <th class="th-name">姓名</th>
+                                    <th class="th-img">调整后 & 自然风格</th>
+                                    <th class="th-img">钻石图</th>
+                                    <th class="th-style">自然-主导</th>
+                                    <th class="th-style">自然-次主导</th>
+                                    <th class="th-style">调整后-主导</th>
+                                    <th class="th-style">调整后-次主导</th>
+                                    <th class="th-insight">风格调适洞察</th>
+                                </tr>
+                            </thead>
+                            <tbody id="result-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+    const DISC_COLORS = {
+        'D': '#FE2F1D', 'I': '#F9F259', 'S': '#00CC3F', 'C': '#0F69F5',
+        'D/I': '#FE2F1D', 'D/S': '#FE2F1D', 'D/C': '#FE2F1D',
+        'I/S': '#F9F259', 'I/C': '#F9F259', 'S/C': '#00CC3F', '-': '#e8e8e8'
+    };
+    const DISC_TEXT = {
+        'D': '#fff', 'I': '#1a1a1a', 'S': '#fff', 'C': '#fff',
+        'D/I': '#fff', 'D/S': '#fff', 'D/C': '#fff',
+        'I/S': '#1a1a1a', 'I/C': '#1a1a1a', 'S/C': '#fff', '-': '#aaa'
+    };
+
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const fileList = document.getElementById('file-list');
+    const fileItems = document.getElementById('file-items');
+    const uploadBtn = document.getElementById('upload-btn');
+    const progressSection = document.getElementById('progress-section');
+    const resultSection = document.getElementById('result-section');
+    const uploadSection = document.getElementById('upload-section');
+    const navStatus = document.getElementById('nav-status');
+
+    let selectedFiles = [];
+    let downloadUrl = '';
+
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        handleFiles(e.dataTransfer.files);
+    });
+    dropZone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => handleFiles(fileInput.files));
+
+    function handleFiles(files) {
+        selectedFiles = Array.from(files).filter(f => f.name.endsWith('.pdf'));
+        if (!selectedFiles.length) return;
+        fileList.hidden = false;
+        uploadBtn.hidden = false;
+        document.getElementById('file-count').textContent = `已选择 ${selectedFiles.length} 份报告`;
+        fileItems.innerHTML = selectedFiles.map(f =>
+            `<div class="file-item"><span class="file-dot"></span>${f.name.replace(/\s*eDISC.*\.pdf/, '')}</div>`
+        ).join('');
+    }
+
+    document.getElementById('clear-btn').addEventListener('click', () => {
+        selectedFiles = [];
+        fileList.hidden = true;
+        uploadBtn.hidden = true;
+        fileInput.value = '';
+    });
+
+    uploadBtn.addEventListener('click', async () => {
+        uploadSection.hidden = true;
+        progressSection.hidden = false;
+        const fill = document.getElementById('progress-fill');
+        const text = document.getElementById('progress-text');
+        fill.style.width = '20%';
+        text.textContent = `正在上传 ${selectedFiles.length} 份报告...`;
+
+        const formData = new FormData();
+        selectedFiles.forEach(f => formData.append('files', f));
+
+        fill.style.width = '50%';
+        text.textContent = '解析中，提取行为风格数据...';
+
+        try {
+            const resp = await fetch('/upload', { method: 'POST', body: formData });
+            fill.style.width = '90%';
+            const data = await resp.json();
+            if (data.error) { alert(data.error); location.reload(); return; }
+            fill.style.width = '100%';
+            text.textContent = '解析完成';
+            downloadUrl = data.download_url;
+            setTimeout(() => renderResults(data), 600);
+        } catch (err) {
+            alert('解析失败: ' + err.message);
+            location.reload();
+        }
+    });
+
+    function renderResults(data) {
+        progressSection.hidden = true;
+        resultSection.hidden = false;
+        navStatus.innerHTML = `<span class="nav-badge">${data.results.length} 人已解析</span>`;
+        document.getElementById('result-count').textContent = `${data.results.length} 人`;
+        const tbody = document.getElementById('result-body');
+        tbody.innerHTML = data.results.map(r => `
+            <tr>
+                <td class="td-name">${r.name}</td>
+                <td class="td-img"><img src="${r.p3_image}" loading="lazy"></td>
+                <td class="td-img"><img src="${r.p5_image}" loading="lazy"></td>
+                <td class="td-style"><span class="style-badge" style="background:${DISC_COLORS[r.natural_dominant]};color:${DISC_TEXT[r.natural_dominant]}">${r.natural_dominant}</span></td>
+                <td class="td-style"><span class="style-badge" style="background:${DISC_COLORS[r.natural_secondary]};color:${DISC_TEXT[r.natural_secondary]}">${r.natural_secondary}</span></td>
+                <td class="td-style"><span class="style-badge" style="background:${DISC_COLORS[r.adjusted_dominant]};color:${DISC_TEXT[r.adjusted_dominant]}">${r.adjusted_dominant}</span></td>
+                <td class="td-style"><span class="style-badge" style="background:${DISC_COLORS[r.adjusted_secondary]};color:${DISC_TEXT[r.adjusted_secondary]}">${r.adjusted_secondary}</span></td>
+                <td class="td-insight">${r.insight}</td>
+            </tr>
+        `).join('');
+    }
+
+    document.getElementById('download-btn').addEventListener('click', () => { window.location.href = downloadUrl; });
+    document.getElementById('reset-btn').addEventListener('click', () => location.reload());
+    </script>
+</body>
+</html>
